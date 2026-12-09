@@ -1,0 +1,27 @@
+name: Sync TMC-BCData
+
+on:
+  schedule:
+    - cron: "0 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q tbcml || true
+      - env:
+          TMC_RAW_BASE: https://raw.githubusercontent.com/${{ github.repository }}/main/
+        run: python3 sync.py
+      - run: |
+          git config user.name "tmc-bot"
+          git config user.email "tmc-bot@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet || (git commit -m "Hourly auto-sync BCData + live TSV/JSON" && git push)

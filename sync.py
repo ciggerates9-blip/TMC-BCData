@@ -20,8 +20,8 @@ BCDATA_SOURCES = [
 LIVE_FILES = {
     "en_units.json": "https://raw.githubusercontent.com/IliyanGavrilov/NekoOptimizer/main/neko/data/en/units.json",
     "jp_units.json": "https://raw.githubusercontent.com/IliyanGavrilov/NekoOptimizer/main/neko/data/jp/units.json",
-    "en_gacha.json": "https://raw.githubusercontent.com/IliyanGavrilov/NekoOptimizer/main/neko/data/en/gacha.json",
-    "godfat_en_gatya.tsv": "https://gitlab.com/godfat/battle-cats-rolls/-/raw/master/build/bc-en.tsv",
+    "godfat_en.yaml": "https://gitlab.com/godfat/battle-cats-rolls/-/raw/master/build/bc-en.yaml",
+    "godfat_jp.yaml": "https://gitlab.com/godfat/battle-cats-rolls/-/raw/master/build/bc-jp.yaml",
 }
 
 

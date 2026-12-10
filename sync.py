@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import datetime as dt
+import hashlib
 import json
 import os
 import pathlib
+import sys
 import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parent
@@ -27,11 +30,21 @@ LIVE_FILES = {
 
 def fetch_bytes(url: str, timeout: int = 30) -> bytes | None:
     try:
-        req = urllib.request.Request(url, headers={"User-Agent": "TMC-BCData-Sync/1.0"})
+        req = urllib.request.Request(url, headers={"User-Agent": "TMC-BCData-Sync/1.1"})
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return r.read()
     except Exception as e:
         print(f"WARN fetch failed ({url}): {e}")
+        return None
+
+
+def remote_size(url: str, timeout: int = 15) -> int | None:
+    try:
+        req = urllib.request.Request(url, method="HEAD", headers={"User-Agent": "TMC-BCData-Sync/1.1"})
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            cl = r.headers.get("Content-Length")
+            return int(cl) if cl and cl.isdigit() else None
+    except Exception:
         return None
 
 
@@ -40,42 +53,74 @@ def sync_bcdata() -> bool:
         raw = fetch_bytes(meta_url)
         if not raw:
             continue
-        meta = json.loads(raw.decode("utf-8"))
+        try:
+            meta = json.loads(raw.decode("utf-8"))
+        except Exception as e:
+            print(f"WARN invalid JSON from {meta_url}: {e}")
+            continue
+
         orig_base = meta.get("base_url", "")
         meta["base_url"] = GH_RAW
-        (ROOT / "metadata.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
+        missing = 0
+
         for cc, versions in meta.get("versions", {}).items():
-            for ver, rel_path in (versions if isinstance(versions, dict) else {}).items():
+            if not isinstance(versions, dict):
+                continue
+            for ver, rel_path in versions.items():
                 if not isinstance(rel_path, str):
                     continue
                 out = ROOT / rel_path
+                url = orig_base + rel_path
                 if out.exists():
-                    continue
-                pack = fetch_bytes(orig_base + rel_path, timeout=90)
+                    r_sz = remote_size(url)
+                    if r_sz is None or r_sz == out.stat().st_size:
+                        continue
+                    print(f"Refreshing {cc} {ver} (size {out.stat().st_size} -> {r_sz})")
+                pack = fetch_bytes(url, timeout=90)
                 if pack:
                     out.parent.mkdir(parents=True, exist_ok=True)
                     out.write_bytes(pack)
                     print(f"Downloaded {cc} {ver} -> {rel_path}")
+                elif not out.exists():
+                    missing += 1
+                    print(f"ERROR missing archive {cc} {ver}: {rel_path}")
+
+        if missing:
+            print(f"ERROR {missing} referenced archive(s) failed; metadata.json not updated.")
+            return False
+
+        (ROOT / "metadata.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
         return True
     return False
 
 
-def tbcml_backup() -> None:
-    try:
-        from tbcml.core import Apk, CountryCode  # type: ignore
-
-        for cc in (CountryCode.EN, CountryCode.JP):
-            latest = Apk.get_latest_version(cc) if hasattr(Apk, "get_latest_version") else None
-            print(f"tbcml live check {cc.get_code()}: {latest}")
-    except Exception as e:
-        print(f"tbcml fallback skipped: {e}")
-
-
-if __name__ == "__main__":
-    if not sync_bcdata():
-        tbcml_backup()
+def sync_live() -> dict[str, dict]:
+    status_path = LIVE / "status.json"
+    prev = {}
+    if status_path.exists():
+        try:
+            prev = json.loads(status_path.read_text(encoding="utf-8"))
+        except Exception:
+            prev = {}
+    now = dt.datetime.now(dt.timezone.utc).isoformat()
     for name, url in LIVE_FILES.items():
         data = fetch_bytes(url)
         if data:
             (LIVE / name).write_bytes(data)
+            sha = hashlib.sha256(data).hexdigest()
+            prev[name] = {"ok": True, "updated_at": now, "bytes": len(data), "sha256": sha, "url": url}
             print(f"Synced live/{name} ({len(data)} bytes)")
+        else:
+            entry = prev.get(name, {"url": url})
+            entry["ok"] = False
+            entry["last_attempt_at"] = now
+            prev[name] = entry
+    status_path.write_text(json.dumps(prev, indent=2), encoding="utf-8")
+    return prev
+
+
+if __name__ == "__main__":
+    bc_ok = sync_bcdata()
+    live_st = sync_live()
+    if not bc_ok:
+        sys.exit(1)

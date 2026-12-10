@@ -7,6 +7,7 @@ import os
 import pathlib
 import sys
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 
 ROOT = pathlib.Path(__file__).resolve().parent
 LIVE = ROOT / "live"
@@ -63,6 +64,8 @@ def sync_bcdata() -> bool:
         meta["base_url"] = GH_RAW
         missing = 0
 
+        existing_checks: list[tuple[str, str, str, pathlib.Path, str]] = []
+        todo: list[tuple[str, str, str, pathlib.Path, str]] = []
         for cc, versions in meta.get("versions", {}).items():
             if not isinstance(versions, dict):
                 continue
@@ -72,18 +75,27 @@ def sync_bcdata() -> bool:
                 out = ROOT / rel_path
                 url = orig_base + rel_path
                 if out.exists():
-                    r_sz = remote_size(url)
-                    if r_sz is None or r_sz == out.stat().st_size:
-                        continue
+                    existing_checks.append((cc, ver, rel_path, out, url))
+                else:
+                    todo.append((cc, ver, rel_path, out, url))
+
+        if existing_checks:
+            with ThreadPoolExecutor(max_workers=8) as pool:
+                sizes = list(pool.map(lambda item: remote_size(item[4]), existing_checks))
+            for (cc, ver, rel_path, out, url), r_sz in zip(existing_checks, sizes):
+                if r_sz is not None and r_sz != out.stat().st_size:
                     print(f"Refreshing {cc} {ver} (size {out.stat().st_size} -> {r_sz})")
-                pack = fetch_bytes(url, timeout=90)
-                if pack:
-                    out.parent.mkdir(parents=True, exist_ok=True)
-                    out.write_bytes(pack)
-                    print(f"Downloaded {cc} {ver} -> {rel_path}")
-                elif not out.exists():
-                    missing += 1
-                    print(f"ERROR missing archive {cc} {ver}: {rel_path}")
+                    todo.append((cc, ver, rel_path, out, url))
+
+        for cc, ver, rel_path, out, url in todo:
+            pack = fetch_bytes(url, timeout=90)
+            if pack:
+                out.parent.mkdir(parents=True, exist_ok=True)
+                out.write_bytes(pack)
+                print(f"Downloaded {cc} {ver} -> {rel_path}")
+            elif not out.exists():
+                missing += 1
+                print(f"ERROR missing archive {cc} {ver}: {rel_path}")
 
         if missing:
             print(f"ERROR {missing} referenced archive(s) failed; metadata.json not updated.")

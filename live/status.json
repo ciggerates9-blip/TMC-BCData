@@ -1,28 +1,28 @@
 {
   "en_units.json": {
     "ok": true,
-    "updated_at": "2026-12-16T10:36:48.078284+00:00",
+    "updated_at": "2026-12-16T11:31:35.689955+00:00",
     "bytes": 141974,
     "sha256": "13586f0eb11293951ef74c313624aebe8be9dc507e9fe5bce2cd528f635cb1dc",
     "url": "https://raw.githubusercontent.com/IliyanGavrilov/NekoOptimizer/main/neko/data/en/units.json"
   },
   "jp_units.json": {
     "ok": true,
-    "updated_at": "2026-12-16T10:36:48.078284+00:00",
+    "updated_at": "2026-12-16T11:31:35.689955+00:00",
     "bytes": 182146,
     "sha256": "d55caab6cb6d1b03eccac1932aacae38a34b55bf295bff7717981743f6f61d35",
     "url": "https://raw.githubusercontent.com/IliyanGavrilov/NekoOptimizer/main/neko/data/jp/units.json"
   },
   "godfat_en.yaml": {
     "ok": true,
-    "updated_at": "2026-12-16T10:36:48.078284+00:00",
+    "updated_at": "2026-12-16T11:31:35.689955+00:00",
     "bytes": 2045383,
     "sha256": "941aefc2903e96ec49dbe6dd79ca2b08461cdd0d8f84dc185133300561103369",
     "url": "https://gitlab.com/godfat/battle-cats-rolls/-/raw/master/build/bc-en.yaml"
   },
   "godfat_jp.yaml": {
     "ok": true,
-    "updated_at": "2026-12-16T10:36:48.078284+00:00",
+    "updated_at": "2026-12-16T11:31:35.689955+00:00",
     "bytes": 2370900,
     "sha256": "383fe617c409a449ed70ea471e27ab05fa36bf6b491d937b8b91224f14d4ffe8",
     "url": "https://gitlab.com/godfat/battle-cats-rolls/-/raw/master/build/bc-jp.yaml"
